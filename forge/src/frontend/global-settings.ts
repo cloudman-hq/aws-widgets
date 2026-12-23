@@ -5,6 +5,7 @@ import type {
   ResolverOperation,
 } from '../shared/contracts.js';
 import { setCoordinate, setStatus } from './theme.js';
+import { reportUsage } from './usage.js';
 
 type Invoke = (
   operation: ResolverOperation,
@@ -130,9 +131,11 @@ export async function mountGlobalSettings(
       );
       if (saveResponse.ok) deleteButton.disabled = false;
       else liveStatus.focus();
+      reportUsage(invoke, { event: saveResponse.ok ? 'credential_save_succeeded' : 'credential_save_failed' });
     } catch {
       setStatus(liveStatus, 'The credential could not be saved. Try again.', 'danger');
       liveStatus.focus();
+      reportUsage(invoke, { event: 'credential_save_failed' });
     } finally {
       clearCredentialFields(form);
       saveButton.disabled = false;

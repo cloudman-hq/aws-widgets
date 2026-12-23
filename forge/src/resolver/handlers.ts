@@ -7,7 +7,7 @@ import { toSafeEnvelope, type SafeLogEvent } from './safety';
 import { createResourceOperations } from './resources/operations';
 import type { ResourceAdapterFactory } from './resources/types';
 import { PublicResolverError } from './errors';
-import { ANALYTICS_EVENTS, type AnalyticsEvent, type AnalyticsTracker } from './analytics';
+import { isInternalContext, parseAnalyticsEvent, type AnalyticsTracker } from './analytics';
 
 type ResolverDependencies = {
   repository: CredentialRepository;
@@ -19,15 +19,6 @@ type ResolverDependencies = {
   analytics?: AnalyticsTracker;
 };
 
-const analyticsEvent = (payload: unknown): AnalyticsEvent => {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new PublicResolverError('INVALID_INPUT');
-  const event = Reflect.get(payload, 'event');
-  if (typeof event !== 'string' || !ANALYTICS_EVENTS.includes(event as AnalyticsEvent)) {
-    throw new PublicResolverError('INVALID_INPUT');
-  }
-  return event as AnalyticsEvent;
-};
-
 export const createResolverHandlers = (dependencies: ResolverDependencies) => {
   const operations = createCredentialOperations(dependencies);
   const resourceOperations = createResourceOperations({
@@ -36,9 +27,6 @@ export const createResolverHandlers = (dependencies: ResolverDependencies) => {
       throw new PublicResolverError('INTERNAL_ERROR', true);
     }),
   });
-  const track = (event: AnalyticsEvent, outcome: 'attempt' | 'success' | 'failure', errorCode?: import('../shared/contracts').PublicErrorCode) => {
-    void dependencies.analytics?.track(event, outcome, errorCode).catch(() => undefined);
-  };
   const credentialHandler =
     <T>(
       operation: 'credentials.status' | 'credentials.save' | 'credentials.delete',
@@ -62,9 +50,9 @@ export const createResolverHandlers = (dependencies: ResolverDependencies) => {
       operation: 'resource.describe',
       execute: (payload: unknown) => Promise<T>,
     ) =>
-    async ({ payload, context }: Request<unknown>) => {
+    ({ payload, context }: Request<unknown>) => {
       const requestId = dependencies.createRequestId();
-      const result = await toSafeEnvelope(
+      return toSafeEnvelope(
         requestId,
         operation,
         async () => {
@@ -73,25 +61,24 @@ export const createResolverHandlers = (dependencies: ResolverDependencies) => {
         },
         dependencies.log,
       );
-      track('aws_describe', result.ok ? 'success' : 'failure', result.ok ? undefined : result.error.code);
-      return result;
     };
 
   return {
-    'analytics.track': async ({ payload, context }: Request<unknown>) => {
+    'analytics.track': ({ payload, context }: Request<unknown>) => {
       const requestId = dependencies.createRequestId();
-      const result = await toSafeEnvelope(
+      return toSafeEnvelope(
         requestId,
         'analytics.track',
         async () => {
-          authorizeModule(context, MACRO_MODULE_KEY);
-          const event = analyticsEvent(payload);
-          track(event, 'attempt');
+          const event = parseAnalyticsEvent(payload);
+          authorizeModule(context, event.event === 'macro_viewed' ? MACRO_MODULE_KEY : SETTINGS_MODULE_KEY);
+          // Awaited, because Forge can freeze the function once it returns. The browser
+          // does not wait for this call.
+          await dependencies.analytics?.track(event, isInternalContext(context));
           return { tracked: true };
         },
         dependencies.log,
       );
-      return result;
     },
     'credentials.status': credentialHandler('credentials.status', operations.status),
     'credentials.save': credentialHandler('credentials.save', operations.save),

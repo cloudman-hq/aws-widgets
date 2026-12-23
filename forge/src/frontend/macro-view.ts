@@ -8,7 +8,9 @@ import {
   type ResourceType,
   type ResourceView,
 } from '../shared/contracts.js';
+import type { UsageResult, UsageService } from '../shared/usage.js';
 import { setCoordinate, setStatus } from './theme.js';
+import { reportUsage } from './usage.js';
 
 type Invoke = (
   operation: ResolverOperation,
@@ -75,6 +77,15 @@ const readConfig = (context: unknown): MacroConfigV1 | undefined => {
     resourceId: resourceId.trim(),
   };
 };
+
+// These fields repeat what the author typed, so they do not prove that AWS answered.
+const CONFIGURED_NAME_FIELDS = new Set([
+  'instanceId', 'bucketName', 'functionName', 'clusterName', 'tableName',
+]);
+
+const hasAwsData = (view: ResourceView): boolean => view.fields.some(
+  (field) => !CONFIGURED_NAME_FIELDS.has(field.key) && field.value.length > 0,
+);
 
 const formatObservedAt = (observedAt: string): string => {
   const observed = Date.parse(observedAt);
@@ -206,15 +217,31 @@ export async function mountMacroView(
   liveStatus.setAttribute('aria-live', 'polite');
   setStatus(liveStatus, 'Loading AWS resource…', 'busy');
   root.append(liveStatus);
-  void dependencies.invoke('analytics.track', { event: 'macro_view_attempt' }).catch(() => undefined);
 
-  const config = readConfig(await dependencies.getContext());
+  // One view sends one result: the first thing the reader saw. Retry and Refresh
+  // belong to the same view.
+  let reported = false;
+  const reportView = (service: UsageService, result: UsageResult): void => {
+    if (reported) return;
+    reported = true;
+    reportUsage(dependencies.invoke, { event: 'macro_viewed', service, result });
+  };
+
+  let context: unknown;
+  try {
+    context = await dependencies.getContext();
+  } catch (error: unknown) {
+    reportView('unknown', 'read_failed');
+    throw error;
+  }
+  const config = readConfig(context);
   if (!config) {
     setStatus(
       liveStatus,
       'Configure this macro to choose an AWS resource.',
       'warning',
     );
+    reportView('unknown', 'unconfigured');
     return;
   }
 
@@ -244,6 +271,7 @@ export async function mountMacroView(
       retry.className = 'button';
       retry.addEventListener('click', () => void load());
       actions.append(retry);
+      reportView(config.resourceType, 'read_failed');
       return;
     }
     if (!response.ok) {
@@ -256,12 +284,18 @@ export async function mountMacroView(
         retry.addEventListener('click', () => void load());
         actions.append(retry);
       }
+      reportView(
+        config.resourceType,
+        response.error.code === 'NOT_CONFIGURED' ? 'unconfigured' : 'read_failed',
+      );
       return;
     }
     setStatus(liveStatus, 'Resource loaded', 'success');
     coordinate.style.display = 'none';
     liveStatus.style.display = 'none';
-    renderResource(content, response.data as ResourceView, config, () => void load());
+    const view = response.data as ResourceView;
+    renderResource(content, view, config, () => void load());
+    reportView(config.resourceType, hasAwsData(view) ? 'displayed' : 'read_failed');
   };
 
   await load();

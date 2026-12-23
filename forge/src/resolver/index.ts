@@ -16,7 +16,7 @@ const handlers = createResolverHandlers({
   createRequestId: randomUUID,
   log: (event: SafeLogEvent) => console.info(JSON.stringify(event)),
   createResourceAdapter: createAwsResourceAdapter,
-  analytics: createMixpanelTracker(),
+  analytics: createMixpanelTracker({ token: process.env.MIXPANEL_TOKEN }),
 });
 
 for (const [operation, handler] of Object.entries(handlers)) {

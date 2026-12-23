@@ -28,12 +28,35 @@ and logs no secrets or resource payloads. The manifest requests only
 ## Usage measurement
 
 If the deployment environment has the separately configured `MIXPANEL_TOKEN`,
-the resolver sends four narrow events: macro view attempt, macro configuration
-opened, macro configuration saved, and AWS describe success or failure. Events
-use a random installation-scoped identifier held as a Forge secret. They never
-include credentials, AWS account or resource identifiers, page contents, user
-identifiers, or raw errors; a failed describe carries only its public error
-category. Without the environment token, tracking is disabled.
+the app sends these events to Mixpanel:
+
+| Event | When | Own fields |
+|---|---|---|
+| `macro_viewed` | Once per view, after the reader sees the first result | `service`, `result` |
+| `credential_save_succeeded` | An administrator saved the AWS credential | none |
+| `credential_save_failed` | The credential was not saved | none |
+
+`service` is `ec2`, `s3`, `lambda`, `ecs`, `dynamodb` or `unknown`. `result` is:
+
+| `result` | `service` | What the reader saw |
+|---|---|---|
+| `unconfigured` | `unknown` | The macro has no usable region, type or resource |
+| `unconfigured` | a service | The macro is set, but the site has no AWS credential |
+| `read_failed` | a service | An error, or a card with nothing more than the configured name |
+| `read_failed` | `unknown` | Forge did not provide the macro context |
+| `displayed` | a service | At least one field that came from AWS |
+
+Every event also carries `product_type` (`aws-widgets`), `is_internal`, the time,
+a random event ID, and a random identifier for the installation, held as a Forge
+secret. Count sites with unique `distinct_id` where `is_internal` is false.
+`is_internal` is true for the vendor's own sites and for every environment except
+production.
+
+Events never include credentials, AWS account or resource identifiers, regions,
+page contents, site names, cloud IDs, user identifiers or error details.
+
+The browser never waits for tracking. The resolver stops a delivery after three
+seconds and ignores its failure. Without the token, tracking is disabled.
 
 ## Verification
 

@@ -48,5 +48,14 @@
   },
   "allowScripts": {
     "@forge/cli@13.4.0": true
+  },
+  "overrides": {
+    "prosemirror-view": "^1.42.3",
+    "@forge/api": {
+      "@forge/manifest": "13.11.0"
+    },
+    "@forge/bridge": {
+      "@forge/manifest": "13.11.0"
+    }
   }
 }
