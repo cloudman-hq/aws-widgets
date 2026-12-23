@@ -3,7 +3,7 @@
 **Vendor:** P&D VISION  
 **App:** AWS Widgets for Confluence (app key `com.aws.widget.confluence-addon`)  
 **Contact:** support@zenuml.com  
-**Effective date:** 9 September 2026
+**Effective date:** 24 December 2026
 
 This policy explains what data AWS Widgets for Confluence processes, where it is
 processed or stored, and how it can be deleted. It applies to versions of the app
@@ -29,11 +29,15 @@ page author selects an AWS region, resource type, and exact resource identifier.
 - **AWS resource data.** The Forge backend requests the selected resource from AWS
   and returns a bounded, normalized read-only view for display. The app does not
   persist AWS API responses or resource metadata in its own storage.
-- **Operational analytics.** If analytics is enabled for the deployment, the app
-  sends a small set of product events to Mixpanel using a random,
-  installation-scoped identifier. Events do not include AWS credentials, AWS
-  account or resource identifiers, Atlassian user identifiers, page content, or raw
-  errors. Analytics is disabled when the deployment has no Mixpanel token.
+- **Operational analytics.** The app sends a small set of product events to
+  Mixpanel using a random, installation-scoped identifier. When a macro is viewed,
+  the event contains the AWS service category (for example, S3 or DynamoDB) and
+  whether the macro was not configured, could not be read, or displayed data. When
+  an administrator saves the AWS credential, the event contains only whether the
+  save succeeded. Each event also contains the time, a random event identifier, the
+  product name, and whether the site belongs to P&D VISION. Events do not include
+  AWS credentials, AWS account or resource identifiers, AWS regions, Confluence site
+  names, Atlassian user identifiers, page content, or error details.
 
 ## External processing
 
@@ -42,9 +46,8 @@ page author selects an AWS region, resource type, and exact resource identifier.
   access key ID and selected resource identifier; the secret access key itself is
   not transmitted to AWS. AWS processes these requests under the customer's AWS
   account and AWS agreements.
-- **Mixpanel.** When operational analytics is enabled, Mixpanel processes the
-  limited events described above. P&D VISION uses them to understand app adoption
-  and reliability.
+- **Mixpanel.** Mixpanel processes the limited events described above. P&D VISION
+  uses them to understand app adoption and reliability.
 
 P&D VISION does not operate a separate database containing Forge credentials,
 macro configuration, or AWS resource responses.
@@ -69,7 +72,7 @@ are not imported into Forge.
 
 The app does not intentionally collect or store Atlassian user names, email
 addresses, profile pictures, locations, job titles, or user-generated Confluence
-content. The Forge version uses only a random installation identifier for optional
+content. The Forge version uses only a random installation identifier for
 analytics.
 
 AWS resource metadata may contain customer-authored names or tags. The Forge app
