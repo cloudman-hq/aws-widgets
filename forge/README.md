@@ -68,6 +68,7 @@ npm run lint
 npm run typecheck
 npm run unit
 npm run build
+npm run test:browser # needs Google Chrome and the build output
 npm run forge:lint
 ```
 
