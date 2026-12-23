@@ -54,3 +54,7 @@ jobs:
 
       - name: Unit tests
         run: npm run unit
+
+      # Uses the Chrome that ships with the runner image.
+      - name: Browser tests
+        run: npm run test:browser

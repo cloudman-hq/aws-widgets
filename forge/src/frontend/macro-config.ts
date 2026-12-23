@@ -51,7 +51,6 @@ export async function mountMacroConfig(
 ): Promise<void> {
   const context = await dependencies.getContext();
   const current = existingConfig(context);
-  void dependencies.invoke('analytics.track', { event: 'macro_config_opened' }).catch(() => undefined);
   root.replaceChildren();
   root.className = 'aws-shell aws-shell--config';
   root.style.cssText = [
@@ -224,7 +223,6 @@ export async function mountMacroConfig(
     };
     try {
       await dependencies.submit({ config });
-      void dependencies.invoke('analytics.track', { event: 'macro_config_saved' }).catch(() => undefined);
       setStatus(liveStatus, 'Resource saved', 'success');
     } catch {
       setStatus(liveStatus, 'Resource was not saved. Check the fields and try again.', 'danger');

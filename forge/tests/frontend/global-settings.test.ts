@@ -61,10 +61,11 @@ describe('global settings', () => {
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
 
     await vi.waitFor(() => expect(root.textContent).toContain('Credential saved'));
-    expect(invoke).toHaveBeenLastCalledWith('credentials.save', {
+    expect(invoke).toHaveBeenCalledWith('credentials.save', {
       accessKeyId: 'AKIAEXAMPLE12345678',
       secretAccessKey: 'exampleSecretValueThatIsLongEnough123456',
     });
+    expect(invoke).toHaveBeenLastCalledWith('analytics.track', { event: 'credential_save_succeeded' });
     expect(accessKey.value).toBe('');
     expect(secretKey.value).toBe('');
     expect(root.innerHTML).not.toContain('AKIAEXAMPLE12345678');
@@ -109,6 +110,7 @@ describe('global settings', () => {
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
 
     await vi.waitFor(() => expect(root.textContent).toContain('invalid or expired'));
+    expect(invoke).toHaveBeenLastCalledWith('analytics.track', { event: 'credential_save_failed' });
     expect(document.activeElement).toBe(root.querySelector('[aria-live="polite"]'));
     expect(accessKey.value).toBe('');
     expect(secretKey.value).toBe('');
@@ -133,6 +135,7 @@ describe('global settings', () => {
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
 
     await vi.waitFor(() => expect(root.textContent).toContain('could not be saved'));
+    expect(invoke).toHaveBeenLastCalledWith('analytics.track', { event: 'credential_save_failed' });
     expect(root.textContent).not.toContain('AKIALEAK');
     expect(accessKey.value).toBe('');
     expect(secretKey.value).toBe('');
